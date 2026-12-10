@@ -1,0 +1,13 @@
+{
+  "selected_model": "logistic_regression",
+  "selection_criterion": "highest 5-fold CV macro-F1 on the train set",
+  "cv_f1_macro": 0.6139,
+  "best_params": {
+    "C": 0.5
+  },
+  "labels": [
+    "Neutre",
+    "Négatif",
+    "Positif"
+  ]
+}

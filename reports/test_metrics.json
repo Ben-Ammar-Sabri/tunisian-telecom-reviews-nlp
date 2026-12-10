@@ -1,0 +1,12 @@
+{
+  "model": "logistic_regression",
+  "n_test": 3959,
+  "f1_macro": 0.6083,
+  "accuracy": 0.7838,
+  "f1_per_class": {
+    "Négatif": 0.8388,
+    "Neutre": 0.1768,
+    "Positif": 0.8094
+  },
+  "best_baseline_f1_macro": 0.3417
+}

@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.env
+~$*
+
+# presentation, personal and course files: kept locally, not in the repo
+CLAUDE.md
+Description des Mini-projets*
+reports/presentation.*
+reports/texte_presentation.*
+reports/guide_projet.pdf
+reports/build_pptx.py
+reports/build_guide.py

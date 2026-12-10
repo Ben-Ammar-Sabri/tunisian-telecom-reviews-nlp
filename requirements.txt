@@ -1,0 +1,12 @@
+pandas
+numpy
+scikit-learn
+matplotlib
+seaborn
+joblib
+google-play-scraper
+beautifulsoup4
+selenium
+langdetect
+streamlit
+jupyter

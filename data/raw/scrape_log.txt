@@ -1,0 +1,188 @@
+Scraping Orange [fr]...
+    Orange/fr: 200 reviews
+    Orange/fr: 400 reviews
+    Orange/fr: 600 reviews
+    Orange/fr: 800 reviews
+    Orange/fr: 1000 reviews
+    Orange/fr: 1200 reviews
+    Orange/fr: 1400 reviews
+    Orange/fr: 1600 reviews
+    Orange/fr: 1800 reviews
+    Orange/fr: 2000 reviews
+    Orange/fr: 2200 reviews
+    Orange/fr: 2400 reviews
+    Orange/fr: 2600 reviews
+    Orange/fr: 2800 reviews
+    Orange/fr: 3000 reviews
+    Orange/fr: 3200 reviews
+    Orange/fr: 3400 reviews
+    Orange/fr: 3600 reviews
+    Orange/fr: 3800 reviews
+    Orange/fr: 4000 reviews
+    Orange/fr: 4200 reviews
+    Orange/fr: 4400 reviews
+    Orange/fr: 4600 reviews
+    Orange/fr: 4800 reviews
+    Orange/fr: 5000 reviews
+    Orange/fr: 5200 reviews
+    Orange/fr: 5400 reviews
+    Orange/fr: 5600 reviews
+    Orange/fr: 5800 reviews
+    Orange/fr: 6000 reviews
+    Orange/fr: 6200 reviews
+    Orange/fr: 6400 reviews
+    Orange/fr: 6600 reviews
+    Orange/fr: 6800 reviews
+    Orange/fr: 7000 reviews
+    Orange/fr: 7200 reviews
+    Orange/fr: 7400 reviews
+    Orange/fr: 7538 reviews
+Scraping Orange [ar]...
+    Orange/ar: 200 reviews
+    Orange/ar: 400 reviews
+    Orange/ar: 599 reviews
+Scraping Orange [en]...
+    Orange/en: 200 reviews
+    Orange/en: 400 reviews
+    Orange/en: 600 reviews
+    Orange/en: 800 reviews
+    Orange/en: 957 reviews
+Scraping Ooredoo [fr]...
+    Ooredoo/fr: 200 reviews
+    Ooredoo/fr: 400 reviews
+    Ooredoo/fr: 600 reviews
+    Ooredoo/fr: 800 reviews
+    Ooredoo/fr: 1000 reviews
+    Ooredoo/fr: 1200 reviews
+    Ooredoo/fr: 1400 reviews
+    Ooredoo/fr: 1600 reviews
+    Ooredoo/fr: 1800 reviews
+    Ooredoo/fr: 2000 reviews
+    Ooredoo/fr: 2200 reviews
+    Ooredoo/fr: 2400 reviews
+    Ooredoo/fr: 2600 reviews
+    Ooredoo/fr: 2800 reviews
+    Ooredoo/fr: 3000 reviews
+    Ooredoo/fr: 3200 reviews
+    Ooredoo/fr: 3400 reviews
+    Ooredoo/fr: 3600 reviews
+    Ooredoo/fr: 3800 reviews
+    Ooredoo/fr: 4000 reviews
+    Ooredoo/fr: 4200 reviews
+    Ooredoo/fr: 4400 reviews
+    Ooredoo/fr: 4600 reviews
+    Ooredoo/fr: 4800 reviews
+    Ooredoo/fr: 5000 reviews
+    Ooredoo/fr: 5200 reviews
+    Ooredoo/fr: 5400 reviews
+    Ooredoo/fr: 5600 reviews
+    Ooredoo/fr: 5800 reviews
+    Ooredoo/fr: 6000 reviews
+    Ooredoo/fr: 6200 reviews
+    Ooredoo/fr: 6400 reviews
+    Ooredoo/fr: 6600 reviews
+    Ooredoo/fr: 6800 reviews
+    Ooredoo/fr: 7000 reviews
+    Ooredoo/fr: 7200 reviews
+    Ooredoo/fr: 7400 reviews
+    Ooredoo/fr: 7600 reviews
+    Ooredoo/fr: 7800 reviews
+    Ooredoo/fr: 8000 reviews
+    Ooredoo/fr: 8200 reviews
+    Ooredoo/fr: 8400 reviews
+    Ooredoo/fr: 8600 reviews
+    Ooredoo/fr: 8800 reviews
+    Ooredoo/fr: 9000 reviews
+    Ooredoo/fr: 9200 reviews
+    Ooredoo/fr: 9400 reviews
+    Ooredoo/fr: 9600 reviews
+    Ooredoo/fr: 9800 reviews
+    Ooredoo/fr: 10000 reviews
+    Ooredoo/fr: 10200 reviews
+    Ooredoo/fr: 10400 reviews
+    Ooredoo/fr: 10600 reviews
+    Ooredoo/fr: 10800 reviews
+    Ooredoo/fr: 11000 reviews
+    Ooredoo/fr: 11200 reviews
+    Ooredoo/fr: 11400 reviews
+    Ooredoo/fr: 11600 reviews
+    Ooredoo/fr: 11800 reviews
+    Ooredoo/fr: 12000 reviews
+    Ooredoo/fr: 12200 reviews
+    Ooredoo/fr: 12400 reviews
+    Ooredoo/fr: 12600 reviews
+    Ooredoo/fr: 12800 reviews
+    Ooredoo/fr: 13000 reviews
+    Ooredoo/fr: 13200 reviews
+    Ooredoo/fr: 13400 reviews
+    Ooredoo/fr: 13453 reviews
+Scraping Ooredoo [ar]...
+    Ooredoo/ar: 200 reviews
+    Ooredoo/ar: 400 reviews
+    Ooredoo/ar: 600 reviews
+    Ooredoo/ar: 800 reviews
+    Ooredoo/ar: 1000 reviews
+    Ooredoo/ar: 1200 reviews
+    Ooredoo/ar: 1400 reviews
+    Ooredoo/ar: 1600 reviews
+    Ooredoo/ar: 1800 reviews
+    Ooredoo/ar: 2000 reviews
+    Ooredoo/ar: 2200 reviews
+    Ooredoo/ar: 2208 reviews
+Scraping Ooredoo [en]...
+    Ooredoo/en: 200 reviews
+    Ooredoo/en: 400 reviews
+    Ooredoo/en: 600 reviews
+    Ooredoo/en: 800 reviews
+    Ooredoo/en: 1000 reviews
+    Ooredoo/en: 1200 reviews
+    Ooredoo/en: 1400 reviews
+    Ooredoo/en: 1600 reviews
+    Ooredoo/en: 1611 reviews
+Scraping Tunisie Telecom [fr]...
+    Tunisie Telecom/fr: 200 reviews
+    Tunisie Telecom/fr: 400 reviews
+    Tunisie Telecom/fr: 600 reviews
+    Tunisie Telecom/fr: 800 reviews
+    Tunisie Telecom/fr: 1000 reviews
+    Tunisie Telecom/fr: 1200 reviews
+    Tunisie Telecom/fr: 1400 reviews
+    Tunisie Telecom/fr: 1600 reviews
+    Tunisie Telecom/fr: 1800 reviews
+    Tunisie Telecom/fr: 2000 reviews
+    Tunisie Telecom/fr: 2200 reviews
+    Tunisie Telecom/fr: 2400 reviews
+    Tunisie Telecom/fr: 2600 reviews
+    Tunisie Telecom/fr: 2800 reviews
+    Tunisie Telecom/fr: 3000 reviews
+    Tunisie Telecom/fr: 3200 reviews
+    Tunisie Telecom/fr: 3400 reviews
+    Tunisie Telecom/fr: 3600 reviews
+    Tunisie Telecom/fr: 3800 reviews
+    Tunisie Telecom/fr: 4000 reviews
+    Tunisie Telecom/fr: 4200 reviews
+    Tunisie Telecom/fr: 4257 reviews
+Scraping Tunisie Telecom [ar]...
+    Tunisie Telecom/ar: 200 reviews
+    Tunisie Telecom/ar: 349 reviews
+Scraping Tunisie Telecom [en]...
+    Tunisie Telecom/en: 200 reviews
+    Tunisie Telecom/en: 400 reviews
+    Tunisie Telecom/en: 600 reviews
+    Tunisie Telecom/en: 605 reviews
+
+Total: 31577 rows, 31577 unique reviews -> D:\ML_projet\data\raw\playstore_reviews.csv
+lang_query         ar    en     fr
+operator                          
+Ooredoo          2208  1611  13453
+Orange            599   957   7538
+Tunisie Telecom   349   605   4257
+
+Stars distribution:
+ stars
+1    11442
+2     1118
+3     1393
+4     2003
+5    15621
+Name: count, dtype: int64

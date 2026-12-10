@@ -1,0 +1,179 @@
+"""Text cleaning, language detection, labelling, train/test split and correction of
+inconsistent train labels (src/label_cleaning.py).
+
+Used by the main notebook and by the Streamlit app (the app must clean user input
+exactly like the training data, so everything lives here).
+
+Usage (builds data/processed/*):
+    python src/preprocess.py
+"""
+import re
+import sys
+from pathlib import Path
+
+import pandas as pd
+from sklearn.model_selection import train_test_split
+
+ROOT = Path(__file__).resolve().parents[1]
+RAW = ROOT / "data" / "raw" / "reviews.csv"
+PROCESSED = ROOT / "data" / "processed"
+
+LABELS = ["Négatif", "Neutre", "Positif"]
+RANDOM_STATE = 42
+
+# ---------------------------------------------------------------- labels
+def stars_to_label(stars: int) -> str:
+    """4-5 stars -> Positif, 3 -> Neutre, 1-2 -> Négatif."""
+    if stars >= 4:
+        return "Positif"
+    if stars == 3:
+        return "Neutre"
+    return "Négatif"
+
+
+# ---------------------------------------------------------------- regexes
+URL_RE = re.compile(r"https?://\S+|www\.\S+")
+ARABIC_RE = re.compile(r"[؀-ۿ]")
+ARABIC_DIACRITICS_RE = re.compile(r"[ً-ْٰ]")   # harakat, shadda, sukun...
+TATWEEL = "ـ"
+EMOJI_RE = re.compile(
+    "[\U0001F300-\U0001FAFF"   # symbols, pictographs, faces, hands...
+    "\U00002600-\U000027BF"    # misc symbols, dingbats (♥ ✔ ✨ ...)
+    "\U0001F1E6-\U0001F1FF]"   # flags
+)
+REPEAT_RE = re.compile(r"(.)\1{2,}")           # 3+ identical chars
+LATIN_RE = re.compile(r"[a-zA-ZÀ-ÿ]")
+# Arabizi: digits used as Arabic letters inside a word (3=ع, 7=ح, 9=ق, 5=خ, 2=ء)
+ARABIZI_DIGIT_RE = re.compile(r"[a-z][2-9][a-z]|\b[2-9][a-z]{2,}|[a-z]{2,}[2-9]\b")  # "sa7a", "3la", "mte3" (not "200mo", "15jrs")
+ARABIZI_WORDS = {
+    "barcha", "barsha", "behi", "bahi", "behy", "mezyen", "mezyena", "mezyana", "mezyan",
+    "5ayeb", "5ayba", "khayeb", "khayba", "ya3tik", "ya3tikom", "sa7a", "sahha", "flous",
+    "chnowa", "chniya", "mrigel", "yesser", "yasser", "kifech", "mte3", "mta3", "3la",
+    "w9t", "wa9t", "ma3adech", "manajemch", "najem", "nejem", "ta3", "khater", "5ater",
+    "wallah", "walah", "yarhem", "brabi", "ya3ni", "ken", "kahaw", "zeda", "bech", "fama",
+    "ihla", "ahla", "bahra", "bahia", "behia", "jaw", "mnayek", "tfouh", "yezzi", "barra",
+    "chbik", "aleh", "3lech", "lech", "famma", "mouch", "mich", "ma7lek", "7ata", "hata",
+}
+FR_WORDS = {
+    "le", "la", "les", "de", "des", "du", "un", "une", "et", "est", "pas", "très", "tres",
+    "bien", "bon", "bonne", "je", "mon", "ma", "mes", "ne", "pour", "avec", "application",
+    "merci", "nul", "nulle", "rien", "toujours", "plus", "mais", "on", "vous", "il", "ça", "ca",
+    "service", "recharge", "solde", "réseau", "reseau", "excellent", "excellente", "parfait",
+    "moyen", "moyenne", "bravo", "bvo", "super", "génial", "genial", "mauvais", "mauvaise",
+    "zéro", "zero", "nulle", "magnifique", "pratique", "utile", "facile", "lent", "lente",
+    "bonjour", "svp", "connexion", "impossible", "marche", "fonctionne", "j'ai", "c'est",
+}
+EN_WORDS = {
+    "the", "is", "it", "good", "very", "bad", "app", "nice", "great", "best", "worst",
+    "not", "and", "this", "i", "my", "to", "of", "please", "thanks", "thank", "you",
+    "useful", "perfect", "love", "easy", "amazing", "awesome", "work", "working", "doesn't",
+    "beautiful", "i'm", "wow", "cool", "fine", "excellent", "poor", "slow", "fast", "can't",
+    "app", "application", "update", "problem", "network", "terrible", "nice", "well", "so",
+}
+
+
+# ---------------------------------------------------------------- language
+def detect_language(text: str) -> str:
+    """Rule-based script/language detection, robust on 1-3 word reviews.
+
+    Returns one of: arabe, arabizi, français, anglais, emoji, autre.
+    ('arabe' groups Modern Standard Arabic and darija written in Arabic script.)
+    """
+    t = str(text).lower()
+    if ARABIC_RE.search(t):
+        return "arabe"
+    if not LATIN_RE.search(t):
+        return "emoji" if EMOJI_RE.search(t) else "autre"
+    words = set(re.findall(r"[a-z0-9à-ÿ']+", t))
+    words |= {re.sub(r"(.)\1+", r"\1", w) for w in words}   # "nuuul" -> "nul", "barchaaa" -> "barcha"
+    if ARABIZI_DIGIT_RE.search(t) or words & ARABIZI_WORDS:
+        return "arabizi"
+    fr, en = len(words & FR_WORDS), len(words & EN_WORDS)
+    if re.search(r"[éèêàùçôî]", t):
+        fr += 1
+    if fr == en == 0:
+        return "autre"
+    return "français" if fr >= en else "anglais"
+
+
+# ---------------------------------------------------------------- cleaning
+def normalize_arabic(t: str) -> str:
+    t = ARABIC_DIACRITICS_RE.sub("", t).replace(TATWEEL, "")
+    t = re.sub("[أإآٱ]", "ا", t)
+    t = t.replace("ى", "ي").replace("ة", "ه").replace("ؤ", "و").replace("ئ", "ي")
+    return t
+
+
+def clean_text(text: str) -> str:
+    """Normalize a review for the vectorizer. Keeps emojis (strong sentiment cues)
+    and digits inside words (Arabizi letters), removes everything else that is noise."""
+    t = str(text) if pd.notna(text) else ""
+    t = t.lower()
+    t = URL_RE.sub(" ", t)
+    t = normalize_arabic(t)
+    t = t.replace("️", "").replace("‍", "")          # emoji variation selectors / joiners
+    t = REPEAT_RE.sub(r"\1\1", t)                               # "barchaaaa" -> "barchaa", "🥰🥰🥰" -> "🥰🥰"
+    t = EMOJI_RE.sub(lambda m: f" {m.group(0)} ", t)            # emojis become separate tokens
+    t = re.sub(r"\b\d+\b", " ", t)                              # standalone numbers (prices, phone...)
+    # keep: letters (latin + arabic), digits glued to letters, emojis, apostrophes
+    t = re.sub(r"[^\w\s'\U0001F300-\U0001FAFF☀-➿\U0001F1E6-\U0001F1FF]", " ", t)
+    t = t.replace("_", " ")
+    return re.sub(r"\s+", " ", t).strip()
+
+
+# ---------------------------------------------------------------- dataset
+def prepare(df: pd.DataFrame) -> pd.DataFrame:
+    """Add label, language, clean text and length columns; drop empty reviews."""
+    df = df.copy()
+    df["label"] = df["stars"].apply(stars_to_label)
+    df["language"] = df["text"].apply(detect_language)
+    df["clean_text"] = df["text"].apply(clean_text)
+    df["n_words"] = df["clean_text"].str.split().str.len()
+    return df[df["clean_text"].str.len() > 0].reset_index(drop=True)
+
+
+def deduplicate(df: pd.DataFrame) -> pd.DataFrame:
+    """One row per distinct clean_text, labelled by majority vote.
+
+    Thousands of reviews are the exact same text ("good", "top", "👍"). Keeping them
+    all would put identical texts in train AND test and inflate the scores.
+    Texts whose votes are tied between labels are ambiguous and dropped.
+    """
+    counts = df.groupby(["clean_text", "label"]).size().unstack(fill_value=0)
+    top = counts.max(axis=1)
+    ambiguous = (counts.eq(top, axis=0).sum(axis=1) > 1)
+    majority = counts[~ambiguous].idxmax(axis=1).rename("label")
+    first = df.drop_duplicates("clean_text").set_index("clean_text")[["text", "operator", "source", "language", "n_words"]]
+    out = first.join(majority, how="inner")
+    out["n_occurrences"] = counts.sum(axis=1).reindex(out.index)
+    return out.reset_index()
+
+
+def split(df: pd.DataFrame, test_size: float = 0.2):
+    return train_test_split(df, test_size=test_size, stratify=df["label"], random_state=RANDOM_STATE)
+
+
+def main():
+    from label_cleaning import correct_labels    # sibling module (needs the TF-IDF features of train.py)
+    sys.stdout.reconfigure(encoding="utf-8")
+    raw = pd.read_csv(RAW, parse_dates=["date"])
+    full = prepare(raw)
+    dedup = deduplicate(full)
+    train, test = split(dedup)
+    # correct the star labels that contradict the text -- TRAIN ONLY (see label_cleaning.py)
+    train, corrections = correct_labels(train)
+    PROCESSED.mkdir(parents=True, exist_ok=True)
+    full.to_csv(PROCESSED / "reviews_clean.csv", index=False, encoding="utf-8-sig")
+    train.to_csv(PROCESSED / "train.csv", index=False, encoding="utf-8-sig")
+    test.to_csv(PROCESSED / "test.csv", index=False, encoding="utf-8-sig")
+    corrections.to_csv(PROCESSED / "label_corrections.csv", index=False, encoding="utf-8-sig")
+    print(f"raw {len(raw)} -> cleaned {len(full)} -> deduplicated {len(dedup)} "
+          f"-> train {len(train)} / test {len(test)}")
+    print(f"inconsistent labels corrected in train: {len(corrections)} "
+          f"({len(corrections) / len(train):.1%}) -> data/processed/label_corrections.csv")
+    print(pd.crosstab(corrections["label_stars"], corrections["label_corrected"]))
+    print(dedup["label"].value_counts(normalize=True).round(3))
+
+
+if __name__ == "__main__":
+    main()
