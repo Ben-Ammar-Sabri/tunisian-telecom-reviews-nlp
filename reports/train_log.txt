@@ -1,12 +1,12 @@
-Train set: 15444 texts
+Train set: 79726 texts
 
-logistic_regression  CV F1-macro = 0.874 ± 0.002 | accuracy = 0.876 | {'C': 3} | 48s
-naive_bayes          CV F1-macro = 0.851 ± 0.005 | accuracy = 0.855 | {'alpha': 0.03} | 28s
-random_forest        CV F1-macro = 0.855 ± 0.007 | accuracy = 0.858 | {'max_features': 'log2', 'min_samples_leaf': 1} | 636s
+logistic_regression  CV F1-macro = 0.882 ± 0.001 | accuracy = 0.882 | {'C': 1} | 340s
+naive_bayes          CV F1-macro = 0.860 ± 0.002 | accuracy = 0.860 | {'alpha': 0.1} | 235s
+random_forest        CV F1-macro = 0.794 ± 0.002 | accuracy = 0.794 | {'max_features': 'log2', 'min_samples_leaf': 3} | 276s
 
                model  cv_f1_macro  cv_f1_macro_std  cv_accuracy  search_time_s
-logistic_regression        0.874            0.002        0.876           47.8
-      random_forest        0.855            0.007        0.858          636.1
-        naive_bayes        0.851            0.005        0.855           28.4
+logistic_regression        0.882            0.001        0.882          340.0
+        naive_bayes        0.860            0.002        0.860          234.9
+      random_forest        0.794            0.002        0.794          275.7
 
 Selected model: logistic_regression -> models/sentiment_model.joblib

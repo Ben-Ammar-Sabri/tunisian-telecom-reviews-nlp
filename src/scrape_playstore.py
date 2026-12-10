@@ -40,17 +40,17 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "data" / "raw" / "playstore_reviews.csv"
 
 
-def scrape_app(operator: str, app_id: str, lang: str, max_reviews: int | None) -> list[dict]:
+def scrape_app(operator: str, app_id: str, lang: str, max_reviews: int | None, country: str = COUNTRY) -> list[dict]:
     rows, token = [], None
     while True:
         try:
-            batch, token = reviews(app_id, lang=lang, country=COUNTRY, sort=Sort.NEWEST,
+            batch, token = reviews(app_id, lang=lang, country=country, sort=Sort.NEWEST,
                                    count=BATCH, continuation_token=token)
         except Exception as e:  # network hiccup: retry once, then stop this app/lang
             print(f"    error ({e}), retrying in 5s...")
             time.sleep(5)
             try:
-                batch, token = reviews(app_id, lang=lang, country=COUNTRY, sort=Sort.NEWEST,
+                batch, token = reviews(app_id, lang=lang, country=country, sort=Sort.NEWEST,
                                        count=BATCH, continuation_token=token)
             except Exception as e2:
                 print(f"    giving up on {operator}/{lang}: {e2}")

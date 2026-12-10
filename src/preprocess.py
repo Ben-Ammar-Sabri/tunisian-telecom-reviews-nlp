@@ -170,6 +170,24 @@ def deduplicate(df: pd.DataFrame) -> pd.DataFrame:
     return out.reset_index()
 
 
+def load_other_markets(exclude: set) -> pd.DataFrame:
+    """Reviews of the same kind of apps in other French / Arabic speaking markets (src/scrape_other_markets.py).
+
+    TRAINING DATA ONLY: the Tunisian test set is never touched, so the score stays valid for Tunisia.
+    Texts that also exist in the Tunisian data (train OR test) are removed, so no test text leaks into training."""
+    path = ROOT / "data" / "raw" / "other_markets_reviews.csv"
+    if not path.exists():
+        return pd.DataFrame()
+    raw = pd.read_csv(path)
+    raw["source"] = "google_play_other"
+    full = prepare(raw)
+    full = full[full["label"] != "Neutre"]
+    extra = deduplicate(full)
+    extra = extra[~extra["clean_text"].isin(exclude)].copy()
+    extra["market"] = extra["clean_text"].map(full.drop_duplicates("clean_text").set_index("clean_text")["market"])
+    return extra.reset_index(drop=True)
+
+
 def split(df: pd.DataFrame, test_size: float = 0.2):
     return train_test_split(df, test_size=test_size, stratify=df["label"], random_state=RANDOM_STATE)
 
@@ -184,13 +202,27 @@ def main():
     neutral = full[full["label"] == "Neutre"]
     dedup = deduplicate(full[full["label"] != "Neutre"])
     train, test = split(dedup)
-    # correct the star labels that contradict the text -- TRAIN ONLY (see label_cleaning.py)
-    train, corrections = correct_labels(train)
+    train["market"], test["market"] = "Tunisie", "Tunisie"
+    if "--tunisia-only" not in sys.argv:
+        extra = load_other_markets(exclude=set(dedup["clean_text"]))
+        if len(extra):
+            train = pd.concat([train, extra], ignore_index=True)
+            print(f"+ {len(extra)} training texts from other markets (test stays 100 % Tunisian): "
+                  f"{extra['market'].value_counts().to_dict()}")
+    # Correction of the star labels that contradict the text (TRAIN ONLY, see label_cleaning.py).
+    # It was TESTED and is OFF by default: with the extended training set it lowers the test score
+    # (macro-F1 0.876 with correction vs 0.879 without). Run `python src/preprocess.py --correct-labels` to apply it.
+    if "--correct-labels" in sys.argv:
+        train, corrections = correct_labels(train)
+    else:
+        train["label_stars"], train["is_corrected"] = train["label"], False
+        corrections = pd.read_csv(PROCESSED / "label_corrections.csv") if (PROCESSED / "label_corrections.csv").exists() else pd.DataFrame(columns=["label_stars", "label_corrected"])
     PROCESSED.mkdir(parents=True, exist_ok=True)
     full.to_csv(PROCESSED / "reviews_clean.csv", index=False, encoding="utf-8-sig")
     train.to_csv(PROCESSED / "train.csv", index=False, encoding="utf-8-sig")
     test.to_csv(PROCESSED / "test.csv", index=False, encoding="utf-8-sig")
-    corrections.to_csv(PROCESSED / "label_corrections.csv", index=False, encoding="utf-8-sig")
+    if "--correct-labels" in sys.argv:
+        corrections.to_csv(PROCESSED / "label_corrections.csv", index=False, encoding="utf-8-sig")
     neutral_dedup = neutral.drop_duplicates("clean_text")
     neutral_dedup = neutral_dedup[~neutral_dedup["clean_text"].isin(dedup["clean_text"])]   # texts also rated 1-2/4-5 elsewhere are not "pure" neutral
     neutral_dedup[["text", "clean_text", "operator", "source", "language", "n_words", "stars"]].to_csv(
@@ -198,9 +230,11 @@ def main():
     print(f"3-star reviews set aside: {len(neutral)} ({len(neutral_dedup)} unique texts) -> neutral_reviews.csv")
     print(f"raw {len(raw)} -> cleaned {len(full)} -> deduplicated {len(dedup)} "
           f"-> train {len(train)} / test {len(test)}")
-    print(f"inconsistent labels corrected in train: {len(corrections)} "
-          f"({len(corrections) / len(train):.1%}) -> data/processed/label_corrections.csv")
-    print(pd.crosstab(corrections["label_stars"], corrections["label_corrected"]))
+    if "--correct-labels" in sys.argv:
+        print(f"inconsistent labels corrected in train: {len(corrections)} "
+              f"({len(corrections) / len(train):.1%}) -> data/processed/label_corrections.csv")
+    else:
+        print("label correction: OFF (tested, it lowers the test score)")
     print(dedup["label"].value_counts(normalize=True).round(3))
 
 

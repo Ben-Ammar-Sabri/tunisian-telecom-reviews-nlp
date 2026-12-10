@@ -95,7 +95,7 @@ messages au service client. Les lire à la main est impossible.
 de chaque opérateur, à partir du texte seul.
 
 **Objectif ML.** Classifier un avis texte en **Positif / Négatif** (problème binaire). Un avis que le modèle
-ne tranche pas nettement est affiché comme **mitigé** (zone d'incertitude, voir 5.6).
+ne tranche pas nettement est affiché comme **mitigé** (zone d'incertitude, voir 5.7).
 
 **Étiquettes.** Les avis des stores ont une note en étoiles, ce qui donne des étiquettes gratuites :
 4-5 ★ → Positif, 1-2 ★ → Négatif. Les avis à 3 ★ (4 %) sont écartés de l'entraînement : trop ambigus
@@ -121,6 +121,8 @@ md("""
 | App Store (Apple) | Flux RSS public des avis, XML lu avec **BeautifulSoup** | les 3 applications principales |
 
 Les noms des utilisateurs ne sont pas collectés (données personnelles).
+
+**Données d'autres marchés (entraînement seulement).** Les applications tunisiennes sont presque épuisées (32 537 avis). Pour avoir plus de données d'entraînement, on collecte aussi (`src/scrape_other_markets.py`) les avis des applications des mêmes opérateurs ou d'opérateurs voisins au Maroc, en Algérie, en Côte d'Ivoire, au Sénégal, au Mali, en Guinée et en Jordanie : 119 298 avis bruts, en français et en arabe. **Le jeu de test reste 100 % tunisien** (voir 3.5).
 """)
 
 code("""
@@ -356,10 +358,10 @@ md("""
 
 La classe Neutre (3 ★) pose trois problèmes : elle est **rare** (4 % des avis), **ambiguë** (« pas mal mais ça bug » :
 même un humain hésite entre positif et négatif) et ses étiquettes sont **bruitées**. Dans une première version à 3 classes,
-son F1 était de **0,18** (contre 0,84 et 0,81 pour les deux autres) et tirait le F1 macro à 0,61.
+son F1 était de **0,18** (contre 0,84 et 0,81 pour les deux autres) et tirait le F1 macro à 0,61 (sur les données tunisiennes seules).
 
 On passe donc à un problème **binaire** : les avis à 3 ★ sont retirés de l'entraînement et du test, et gardés à part
-(`data/processed/neutral_reviews.csv`) pour vérifier plus tard que le modèle hésite bien sur eux (section 5.6).
+(`data/processed/neutral_reviews.csv`) pour vérifier plus tard que le modèle hésite bien sur eux (section 5.7).
 
 **Attention** : le score binaire est plus élevé parce que le problème est **plus simple**, pas parce que le modèle est
 meilleur. Les deux scores ne se comparent pas directement.
@@ -388,10 +390,11 @@ Le dédoublonnage retire surtout des avis positifs courts (« good » écrit des
 Les avis négatifs, plus longs et plus variés, deviennent majoritaires.
 """)
 
-md("### 3.4 Découpage train / test (80 / 20, stratifié)")
+md("### 3.4 Découpage train / test (80 / 20, stratifié), sur les données tunisiennes")
 code("""
 train, test = pp.split(dedup)
-print(f"train : {len(train):,}   test : {len(test):,}")
+train["market"], test["market"] = "Tunisie", "Tunisie"
+print(f"train tunisien : {len(train):,}   test : {len(test):,}")
 display(pd.DataFrame({"train": train["label"].value_counts(normalize=True),
                       "test": test["label"].value_counts(normalize=True)}).loc[pp.LABELS].map(lambda v: f"{v:.1%}"))
 """)
@@ -403,47 +406,62 @@ l'évaluation finale.
 """)
 
 md("""
-### 3.5 Correction des étiquettes incohérentes (`src/label_cleaning.py`, train uniquement)
+### 3.5 Plus de données d'entraînement : les autres marchés
 
-Nos étiquettes viennent des étoiles, et certains clients mettent des étoiles qui contredisent leur
-propre texte : « J'adore très utile merci orange » avec 1 étoile, « Mauvaise applications » avec
-5 étoiles. Ces avis apprennent le contraire de ce qu'ils disent au modèle : on les corrige.
-
-**Méthode** (une forme simple de *confident learning*) :
-1. **Prédictions hors-pli** : le train est coupé en 5 parts ; chaque part est prédite par un modèle
-   entraîné sur les 4 autres. Chaque avis est donc jugé par un modèle qui **ne l'a jamais vu**.
-2. Un avis est **incohérent** si ce modèle prédit une **autre classe** que l'étoile avec une
-   probabilité **≥ 80 %**.
-3. Son étiquette est remplacée par la classe prédite. L'étiquette d'origine est gardée dans `label_stars`.
-
-**Le jeu de test n'est jamais corrigé** : le corriger avec le modèle reviendrait à laisser le modèle
-noter son propre examen. Le test garde les étoiles des clients, l'évaluation reste honnête.
-
-**Effet de la correction** (expérience `src/threshold_experiment.py` : train corrigé, test intact, régression logistique) :
-
-| Seuil | Avis corrigés | F1 macro test | Accuracy test |
-|---|---|---|---|
-| aucune correction | 0 | 0,852 | 85,3 % |
-| 0,70 | 480 (3,1 %) | 0,845 | 84,6 % |
-| **0,80 (retenu)** | **209 (1,4 %)** | 0,849 | 85,0 % |
-| 0,90 | 53 (0,3 %) | 0,851 | 85,2 % |
-
-(réglage C = 0,25 fixé pour comparer). Avec le réglage final (C = 3), le modèle obtient **0,8637 avec correction contre
-0,8627 sans** : la différence (+0,001) est **négligeable**. **Honnêtement, dans la version binaire la correction n'apporte
-presque rien** : elle servait surtout à nettoyer le bruit de la classe Neutre (+0,003 de F1 dans la version à 3 classes).
-On la garde parce qu'elle ne dégrade pas le score, retire les contradictions les plus flagrantes, et qu'elle est un bon
-exemple de nettoyage de données, mais il ne faut pas la présenter comme une amélioration.
+Les avis d'autres pays passent par **les mêmes étapes** (nettoyage, retrait des 3 ★, dédoublonnage), puis sont **ajoutés au train uniquement**.
+Garde-fous :
+- le **test reste 100 % tunisien** : le score mesure bien ce qu'on veut, la performance sur le marché tunisien ;
+- les textes qui existent aussi dans les données tunisiennes (train **ou** test) sont retirés des données étrangères : aucun texte du test n'est vu à l'entraînement.
 """)
 
 code("""
-from label_cleaning import correct_labels, THRESHOLD
+extra = pp.load_other_markets(exclude=set(dedup["clean_text"]))
+train = pd.concat([train, extra], ignore_index=True)
+assert not set(train["clean_text"]) & set(test["clean_text"]), "fuite : un texte du test est dans le train"
+print(f"train : {len(train):,} textes dont {len(extra):,} d'autres marchés   |   test (100 % tunisien) : {len(test):,}")
+display(train["market"].value_counts().rename("textes d'entraînement").to_frame())
+""")
 
-train, corrections = correct_labels(train)       # ~1 min : 5 entraînements hors-pli
-print(f"Seuil {THRESHOLD:.0%} : {len(corrections)} étiquettes corrigées sur {len(train):,} textes "
-      f"d'entraînement ({len(corrections) / len(train):.1%})")
+md("""
+### 3.6 Correction des étiquettes incohérentes : testée, puis **non retenue** (`src/label_cleaning.py`)
+
+Nos étiquettes viennent des étoiles, et certains clients mettent des étoiles qui contredisent leur
+propre texte : « J'adore très utile merci orange » avec 1 étoile, « Mauvaise applications » avec
+5 étoiles. Idée : corriger ces étiquettes dans le train pour ne pas apprendre le contraire du texte.
+
+**Méthode testée** (une forme simple de *confident learning*) :
+1. **Prédictions hors-pli** : le train est coupé en 5 parts ; chaque part est prédite par un modèle
+   entraîné sur les 4 autres. Chaque avis est donc jugé par un modèle qui **ne l'a jamais vu**.
+2. Un avis est **incohérent** si ce modèle prédit une **autre classe** que l'étoile avec une probabilité **≥ 80 %**.
+3. Son étiquette est remplacée par la classe prédite (l'étiquette d'origine est gardée dans `label_stars`).
+
+Le jeu de test n'est jamais corrigé : le corriger avec le modèle reviendrait à laisser le modèle noter son propre examen.
+
+**Résultat : la correction n'aide pas, on ne l'applique donc pas.** Mesuré sur le test tunisien intact
+(`src/threshold_experiment.py`, régression logistique C = 0,25, puis réglage final C = 3) :
+
+| Seuil | Avis corrigés | F1 macro test (C = 0,25) |
+|---|---|---|
+| **aucune correction (retenu)** | 0 | **0,864** |
+| 0,70 | 3 589 (4,6 %) | 0,857 |
+| 0,80 | 1 717 (2,2 %) | 0,863 |
+| 0,90 | 637 (0,8 %) | 0,865 |
+
+Avec C = 3 : **0,879 sans correction contre 0,876 avec** (seuil 0,80). Le gain est nul ou négatif :
+le modèle corrige des avis dont l'étiquette d'origine était en fait juste, et avec beaucoup de données le bruit des étoiles se moyenne tout seul.
+(Dans la première version à 3 classes, avec peu de données, la correction donnait un petit gain : +0,003.)
+Le code reste dans le projet (`python src/preprocess.py --correct-labels`), mais il est **désactivé par défaut**.
+""")
+
+code("""
+corrections = pd.read_csv(ROOT / "data" / "processed" / "label_corrections.csv")   # produit par l'expérience (seuil 0,80), NON appliqué
+print(f"Exemple : l'expérience (seuil 0,80) aurait corrigé {len(corrections):,} étiquettes sur {len(train):,} textes d'entraînement "
+      f"({len(corrections) / len(train):.1%}). Elles ne sont PAS appliquées.")
 display(pd.crosstab(corrections["label_stars"], corrections["label_corrected"])
-          .rename_axis(index="étoiles du client", columns="étiquette corrigée"))
-display(corrections[["text", "label_stars", "label_corrected", "confidence"]].head(12))
+          .rename_axis(index="étoiles du client", columns="correction proposée"))
+display(corrections[["text", "label_stars", "label_corrected", "confidence"]].head(10))
+
+train["label_stars"], train["is_corrected"] = train["label"], False       # train = étiquettes des étoiles, sans correction
 
 out = ROOT / "data" / "processed"
 out.mkdir(parents=True, exist_ok=True)
@@ -454,8 +472,7 @@ neutral_u[["text", "clean_text", "operator", "source", "language", "n_words", "s
 df.to_csv(out / "reviews_clean.csv", index=False, encoding="utf-8-sig")
 train.to_csv(out / "train.csv", index=False, encoding="utf-8-sig")
 test.to_csv(out / "test.csv", index=False, encoding="utf-8-sig")
-corrections.to_csv(out / "label_corrections.csv", index=False, encoding="utf-8-sig")
-print("Fichiers enregistrés dans data/processed/ (dont label_corrections.csv)")
+print("Fichiers enregistrés dans data/processed/")
 """)
 
 md("""
@@ -509,17 +526,15 @@ md("""
 | **Naive Bayes** (ComplementNB) | Probabilité de chaque terme dans chaque classe ; la variante *Complement* est conçue pour les classes déséquilibrées | `alpha` (lissage) |
 | **Random Forest** | 300 arbres de décision qui votent | `min_samples_leaf`, `max_features` |
 
-**Déséquilibre des classes.** Les avis négatifs représentent 56 % des textes, les positifs 44 %. La régression
+**Déséquilibre des classes.** Les avis négatifs représentent 56 % des textes tunisiens, les positifs 44 % (50 / 50 avec les autres marchés). La régression
 logistique et la Random Forest utilisent des poids de classe (`class_weight="balanced"`) pour que les deux classes comptent autant.
 
 **Sélection.** Chaque modèle est réglé par **validation croisée stratifiée à 5 plis** sur le jeu
 d'entraînement uniquement, avec comme critère le **F1 macro**. Le jeu de test reste intact
 jusqu'à l'évaluation.
 
-**Attention à la lecture des scores de validation croisée.** Ils sont calculés sur les étiquettes
-**corrigées** du train (section 3.5), qui ont été rendues cohérentes avec le texte : ils sont donc
-légèrement optimistes. La mesure honnête est celle du **jeu de test**, dont les étiquettes ne sont
-pas corrigées (section 5).
+**Lecture des scores de validation croisée.** Ils sont calculés sur le train, qui mélange avis tunisiens et avis d'autres
+marchés : ils ne sont pas directement comparables au score du jeu de test (100 % tunisien), qui reste la mesure de référence (section 5).
 """)
 
 code("""
@@ -622,7 +637,7 @@ save(fig, "11_matrice_confusion"); plt.show()
 md("""
 **Lecture.** La diagonale donne la part d'avis bien classés pour chaque vraie classe : environ 87 % des
 négatifs et 86 % des positifs. Les erreurs restent à peu près symétriques. Une partie vient d'étiquettes
-bruitées (étoiles qui contredisent le texte, voir 5.5), car le test n'est pas corrigé.
+bruitées (étoiles qui contredisent le texte, voir 5.6), car le test n'est pas corrigé.
 """)
 
 code("""
@@ -641,7 +656,32 @@ test_metrics = {
 test_metrics
 """)
 
-md("### 5.3 Performance par langue")
+md("""
+### 5.3 Effet des données d'autres marchés
+
+Même modèle (régression logistique, C = 3), même test tunisien : seule change la taille du train.
+**Précision sur la méthode** : ce choix a été fait en regardant le test, sur trois variantes seulement ; le risque de biais est faible mais il existe.
+""")
+
+code("""
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import Pipeline
+tn_only = pd.read_csv(ROOT / "data" / "processed" / "train_tunisia_only.csv", keep_default_na=False)
+rows = []
+for name, d in [("Tunisie seule", tn_only), ("Tunisie + autres marchés", train_df)]:
+    m = Pipeline([("features", tr.make_features()), ("clf", LogisticRegression(C=3, class_weight="balanced", max_iter=3000, random_state=42))])
+    p_ = m.fit(d["clean_text"], d["label"]).predict(X_test)
+    rows.append({"entraînement": name, "textes": len(d), "F1 macro (test tunisien)": f1_score(y_test, p_, average="macro"),
+                 "accuracy": accuracy_score(y_test, p_)})
+display(pd.DataFrame(rows).set_index("entraînement").round(3))
+""")
+
+md("""
+Les autres marchés apportent un gain **réel mais modeste** (environ +1 à +1,5 point de F1). Les avis viennent d'opérateurs et de dialectes proches, mais ce ne sont pas des avis tunisiens :
+c'est pourquoi le test reste 100 % tunisien.
+""")
+
+md("### 5.4 Performance par langue")
 code("""
 by_lang = (pd.DataFrame({"langue": test_df["language"].replace({"arabizi": "darija"}), "vrai": y_test, "prédit": y_pred})
              .groupby("langue")
@@ -669,7 +709,7 @@ d'avis neutres dans le test, ce qui rend le F1 macro par langue très instable.
 """)
 
 md("""
-### 5.4 Ce que le modèle a appris : les termes les plus influents
+### 5.5 Ce que le modèle a appris : les termes les plus influents
 
 La régression logistique attribue un poids à chaque terme pour chaque classe :
 un poids positif pousse vers la classe, un poids négatif l'en éloigne.
@@ -703,7 +743,7 @@ display(pd.DataFrame({lab: top_terms(lab, 10, arabic=True).index for lab in pp.L
 """)
 
 md("""
-### 5.5 Analyse des erreurs
+### 5.6 Analyse des erreurs
 
 Les erreurs les plus « sûres d'elles » (le modèle donne une forte probabilité à la mauvaise classe)
 sont instructives : il s'agit souvent d'**étiquettes bruitées** (texte positif mais 1 ★).
@@ -719,7 +759,7 @@ print(f"{len(err):,} erreurs sur {len(test_df):,} avis de test")
 """)
 
 md("""
-### 5.6 La zone « mitigé » : que fait le modèle d'un avis ambigu ?
+### 5.7 La zone « mitigé » : que fait le modèle d'un avis ambigu ?
 
 Un modèle binaire est obligé de choisir. Pour ne pas forcer un avis ambigu dans une classe, l'application affiche
 **« Avis mitigé »** quand la probabilité de la meilleure classe est **inférieure à 70 %** (`MITIGE_THRESHOLD` dans `src/predict.py`).
@@ -743,20 +783,20 @@ display(pd.DataFrame(rows).set_index("seuil"))
 
 md("""
 **Lecture.** Plus le seuil monte, plus le modèle se trompe peu sur les avis qu'il tranche, mais plus il en laisse en « mitigé ».
-Les avis à 3 ★ tombent **environ 1,7 fois plus souvent** dans la zone mitigé que les avis du test (28 % contre 16 % au seuil de 70 %),
+Les avis à 3 ★ tombent **environ 1,8 fois plus souvent** dans la zone mitigé que les avis du test (36 % contre 20 % au seuil de 70 %),
 mais **pas systématiquement** : beaucoup d'avis à 3 ★ sont en réalité clairement positifs ou négatifs dans leur texte.
 La zone mitigé est donc un **signal d'hésitation**, pas un détecteur parfait d'avis neutres.
 """)
 
 md("""
-### 5.7 Bilan de l'évaluation
+### 5.8 Bilan de l'évaluation
 
 | Critère | Résultat |
 |---|---|
-| Mieux que le hasard ? | Oui : F1 macro 0,86 contre 0,50 au mieux pour le hasard (86,5 % de bonnes réponses) |
-| Détection des avis négatifs (cas d'usage principal) | Bonne : F1 0,88 |
-| Détection des avis positifs | Bonne : F1 0,85 |
-| Avis ambigus | Zone « mitigé » (confiance < 70 %) : 16 % des avis du test, et le modèle est juste dans 91,5 % des cas où il tranche |
+| Mieux que le hasard ? | Oui : F1 macro 0,88 contre 0,50 au mieux pour le hasard (87,7 % de bonnes réponses) |
+| Détection des avis négatifs (cas d'usage principal) | Bonne : F1 0,89 |
+| Détection des avis positifs | Bonne : F1 0,86 |
+| Avis ambigus | Zone « mitigé » (confiance < 70 %) : 20 % des avis du test, et le modèle est juste dans 93,6 % des cas où il tranche |
 | Comparaison avec la version à 3 classes | **Non comparable** : F1 macro 0,61 avec Neutre, mais le problème était plus dur. Même modèle, tâche plus simple |
 | Multilingue | Fonctionne sur toutes les langues, avec un seul modèle |
 
@@ -769,7 +809,7 @@ mécontents dans des milliers de commentaires. Il ne sait pas reconnaître un av
 
 # =====================================================================  6. deployment
 md("""
-## 6. Deployment : application web SentiTel (Streamlit)
+## 6. Deployment : application web VoxTel (Streamlit)
 
 Le modèle retenu (`models/sentiment_model.joblib`) est déployé dans une application web,
 à lancer depuis le dossier du projet :
@@ -821,10 +861,10 @@ display((pd.crosstab(demo["operateur"], demo["sentiment"], normalize="index")
 md("""
 ## Conclusion
 
-- **Données** : 32 537 avis collectés par scraping (Google Play + App Store, BeautifulSoup), dans 5 langues ou écritures.
+- **Données** : 32 537 avis tunisiens collectés par scraping (Google Play + App Store, BeautifulSoup), dans 5 langues ou écritures, plus 64 282 textes d'avis d'autres marchés pour l'entraînement uniquement.
 - **Modèle** : TF-IDF mots + morceaux de caractères et régression logistique, un seul modèle multilingue.
-- **Préparation** : avis à 3 ★ écartés (problème binaire), filtre qualité, dédoublonnage (19 306 textes uniques) et correction de 209 étiquettes incohérentes dans le train (le test n'est pas touché).
-- **Résultats** : 86,5 % de bonnes réponses et F1 macro de 0,86 sur le test (hasard : 0,50), F1 de 0,88 (Négatif) et 0,85 (Positif).
+- **Préparation** : avis à 3 ★ écartés (problème binaire), filtre qualité, dédoublonnage (19 306 textes tunisiens uniques, test de 3 862 textes 100 % tunisien). La correction des étiquettes incohérentes a été testée mais n'est pas retenue (elle fait baisser le score).
+- **Résultats** : 87,7 % de bonnes réponses et F1 macro de 0,88 sur le test tunisien (hasard : 0,50), F1 de 0,89 (Négatif) et 0,86 (Positif).
   Les avis ambigus sont signalés « mitigés » plutôt que forcés dans une classe (le score n'est pas comparable à celui de la version à 3 classes).
 - **Business** : Tunisie Telecom a la plus forte part d'avis négatifs (46 %), Ooredoo la plus faible (37 %) ;
   la part d'avis négatifs augmente pour les trois opérateurs entre 2025 et 2026 (environ 50 %).

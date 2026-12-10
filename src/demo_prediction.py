@@ -91,7 +91,7 @@ def main(text: str):
     title(7, "Verdict")
     best = classes[int(np.argmax(proba))]
     print(f"  {VERDICT[best]} ({best}), confiance {proba.max():.0%}")
-    print("  → c'est exactement ce qu'affiche l'application SentiTel.\n")
+    print("  → c'est exactement ce qu'affiche l'application VoxTel.\n")
 
 
 if __name__ == "__main__":

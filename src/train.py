@@ -67,9 +67,10 @@ def make_searches() -> dict:
             {"clf__alpha": [0.03, 0.1, 0.3, 1.0]},
         ),
         "random_forest": (
-            RandomForestClassifier(n_estimators=300, class_weight="balanced_subsample",
+            RandomForestClassifier(n_estimators=200, class_weight="balanced_subsample",
                                    n_jobs=-1, random_state=RANDOM_STATE),
-            {"clf__min_samples_leaf": [1, 2], "clf__max_features": ["sqrt", "log2"]},
+            # small grid: with ~80k training texts a full grid takes over an hour
+            {"clf__min_samples_leaf": [3], "clf__max_features": ["log2"]},
         ),
     }
 

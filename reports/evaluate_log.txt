@@ -1,0 +1,10 @@
+logistic_regression {'f1_macro': 0.8756, 'accuracy': 0.877}
+naive_bayes {'f1_macro': 0.8606, 'accuracy': 0.8641}
+random_forest {'f1_macro': 0.7626, 'accuracy': 0.7626}
+ threshold  mitige_test  accuracy_when_sure  mitige_among_3_stars
+       0.5        0.000              0.8770                 0.000
+       0.6        0.094              0.9105                 0.155
+       0.7        0.196              0.9359                 0.365
+       0.8        0.331              0.9563                 0.590
+       0.9        0.519              0.9688                 0.776
+selected: {'f1_macro': 0.8756, 'accuracy': 0.877, 'f1_per_class': {'Négatif': np.float64(0.8887), 'Positif': np.float64(0.8625)}}
