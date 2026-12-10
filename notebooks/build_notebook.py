@@ -94,14 +94,16 @@ messages au service client. Les lire à la main est impossible.
 **Problème.** Identifier automatiquement les clients mécontents et mesurer la satisfaction
 de chaque opérateur, à partir du texte seul.
 
-**Objectif ML.** Classifier un avis texte en **Positif / Neutre / Négatif**.
+**Objectif ML.** Classifier un avis texte en **Positif / Négatif** (problème binaire). Un avis que le modèle
+ne tranche pas nettement est affiché comme **mitigé** (zone d'incertitude, voir 5.6).
 
 **Étiquettes.** Les avis des stores ont une note en étoiles, ce qui donne des étiquettes gratuites :
-4-5 ★ → Positif, 3 ★ → Neutre, 1-2 ★ → Négatif. Le modèle entraîné sur ces avis pourra ensuite
+4-5 ★ → Positif, 1-2 ★ → Négatif. Les avis à 3 ★ (4 %) sont écartés de l'entraînement : trop ambigus
+(voir 3.2). Le modèle entraîné sur ces avis pourra ensuite
 analyser des textes **sans étoiles** (commentaires Facebook, e-mails, tweets).
 
-**Critère de succès.** F1 macro sur le jeu de test : les 3 classes comptent autant,
-même si la classe Neutre est rare.
+**Critère de succès.** F1 macro sur le jeu de test : les 2 classes comptent autant,
+même si les avis négatifs sont plus nombreux.
 
 **Utilisateurs.** Service client (priorisation des mécontents), marketing (réaction aux offres),
 direction (suivi de la satisfaction face aux concurrents).
@@ -115,8 +117,8 @@ md("""
 
 | Source | Méthode | Applications |
 |---|---|---|
-| Google Play | `google-play-scraper`, requêtes en fr, ar et en (chaque langue renvoie des avis différents) | Orange Max it, My Ooredoo, My TT |
-| App Store (Apple) | Flux RSS public des avis, XML lu avec **BeautifulSoup** | les mêmes 3 applications |
+| Google Play | `google-play-scraper`, requêtes en 10 langues (fr, ar, en, de, it, es, tr, pt, ru, nl : chaque langue renvoie des avis différents) | Orange Max it, My Ooredoo, My TT + 6 applications secondaires des mêmes opérateurs (Ooredoo Express, walletii, Walk & Win, TawerByTT, TT Sport, Mes conventions Orange) |
+| App Store (Apple) | Flux RSS public des avis, XML lu avec **BeautifulSoup** | les 3 applications principales |
 
 Les noms des utilisateurs ne sont pas collectés (données personnelles).
 """)
@@ -158,27 +160,27 @@ for x, v in enumerate(stars.values):
 ax.grid(axis="x", visible=False)
 ax.set_title("Distribution des notes : les clients votent 1 ★ ou 5 ★")
 ax.set_ylabel("avis")
-handles = [plt.Rectangle((0, 0), 1, 1, color=C_SENT[l]) for l in pp.LABELS]
-ax.legend(handles, pp.LABELS, loc="upper center", ncol=3, bbox_to_anchor=(0.5, -0.12))
+handles = [plt.Rectangle((0, 0), 1, 1, color=C_SENT[l]) for l in pp.LABELS_ALL]
+ax.legend(handles, pp.LABELS_ALL, loc="upper center", ncol=3, bbox_to_anchor=(0.5, -0.12))
 save(fig, "02_distribution_etoiles"); plt.show()
 
-print((df["label"].value_counts(normalize=True)[pp.LABELS] * 100).round(1).astype(str) + " %")
+print((df["label"].value_counts(normalize=True)[pp.LABELS_ALL] * 100).round(1).astype(str) + " %")
 """)
 
 md("""
 **Constat.** La distribution est en forme de « J » : presque tous les avis sont à 1 ★ ou 5 ★.
-La classe **Neutre (3 ★) ne représente qu'environ 4 % des avis** : le jeu de données est fortement
-déséquilibré. On en tiendra compte avec des poids de classe (`class_weight="balanced"`) et une
-évaluation par F1 macro.
+La classe **Neutre (3 ★) ne représente qu'environ 4 % des avis** : trop rare et trop ambiguë pour être apprise
+(voir 3.2, où on la met de côté). Les deux autres classes restent déséquilibrées : on en tiendra compte avec des poids
+de classe (`class_weight="balanced"`) et une évaluation par F1 macro.
 """)
 
 md("### 2.4 Sentiment par opérateur et par source")
 code("""
 def stacked_share(table, title, name, height):
-    share = table.div(table.sum(axis=1), axis=0)[pp.LABELS]
+    share = table.div(table.sum(axis=1), axis=0)[pp.LABELS_ALL]
     fig, ax = plt.subplots(figsize=(8, height))
     left = np.zeros(len(share))
-    for lab in pp.LABELS:
+    for lab in pp.LABELS_ALL:
         vals = share[lab].values
         ax.barh(share.index, vals, left=left, color=C_SENT[lab], height=0.6,
                 edgecolor="white", linewidth=2, label=lab)
@@ -232,11 +234,11 @@ code("""
 bins = [0, 1, 2, 5, 10, 20, np.inf]
 names = ["1 mot", "2 mots", "3-5", "6-10", "11-20", "> 20"]
 df["longueur"] = pd.cut(df["n_words"], bins=bins, labels=names)
-tab = pd.crosstab(df["longueur"], df["label"], normalize="columns")[pp.LABELS]
+tab = pd.crosstab(df["longueur"], df["label"], normalize="columns")[pp.LABELS_ALL]
 
 fig, ax = plt.subplots(figsize=(8, 3.4))
 x = np.arange(len(names)); w = 0.26
-for i, lab in enumerate(pp.LABELS):
+for i, lab in enumerate(pp.LABELS_ALL):
     ax.bar(x + (i - 1) * w, tab[lab].values, width=w - 0.02, color=C_SENT[lab], label=lab)
 ax.set_xticks(x, names); ax.grid(axis="x", visible=False)
 ax.yaxis.set_major_formatter(plt.FuncFormatter(lambda v, _: f"{v:.0%}"))
@@ -294,7 +296,7 @@ def top_words(texts, n=12, arabic=False):
     return words.value_counts().head(n)
 
 fig, axes = plt.subplots(1, 3, figsize=(11, 3.8))
-for ax, lab in zip(axes, pp.LABELS):
+for ax, lab in zip(axes, pp.LABELS_ALL):
     tw = top_words(df.loc[df["label"] == lab, "clean_text"])
     ax.barh(tw.index[::-1], tw.values[::-1], color=C_SENT[lab], height=0.65)
     ax.set_title(lab, color=TEXT); ax.grid(axis="y", visible=False)
@@ -305,7 +307,7 @@ save(fig, "08_top_mots"); plt.show()
 
 # Les mots arabes s'affichent mal dans matplotlib (écriture de droite à gauche) : on les montre en tableau.
 display(pd.DataFrame({lab: top_words(df.loc[df["label"] == lab, "clean_text"], 10, arabic=True).index
-                      for lab in pp.LABELS}))
+                      for lab in pp.LABELS_ALL}))
 """)
 
 md("### 2.9 Avis en double")
@@ -335,7 +337,9 @@ md("""
 
 | Étape | Exemple |
 |---|---|
-| Minuscules, suppression des liens et des nombres isolés | « Appelez le 1298 https://… » → « appelez le » |
+| Normalisation Unicode (polices fantaisie, chiffres arabes), minuscules | « 𝓖𝓸𝓸𝓭 » → « good », « ١٢٣ » → « 123 » |
+| Suppression des liens, e-mails, @pseudos et nombres isolés | « Appelez le 1298 https://… » → « appelez le » |
+| Filtre qualité : avis sans lettre ni emoji, d'une seule lettre, ou tapés au hasard sur le clavier | « 6ص6629ص96صص6صص » supprimé |
 | Lettres répétées réduites à 2 | « troppppp » → « tropp », « barchaaaa » → « barchaa » |
 | Arabe : suppression des voyelles, unification des alifs, ى→ي, ة→ه | « جيّد » → « جيد » |
 | Emojis conservés comme mots séparés (indices forts de sentiment) | « bonne 👍👍 » → « bonne 👍 👍 » |
@@ -348,17 +352,33 @@ display(examples.sort_values("language"))
 """)
 
 md("""
-### 3.2 Dédoublonnage
+### 3.2 Choix du problème binaire : on écarte les avis à 3 ★
+
+La classe Neutre (3 ★) pose trois problèmes : elle est **rare** (4 % des avis), **ambiguë** (« pas mal mais ça bug » :
+même un humain hésite entre positif et négatif) et ses étiquettes sont **bruitées**. Dans une première version à 3 classes,
+son F1 était de **0,18** (contre 0,84 et 0,81 pour les deux autres) et tirait le F1 macro à 0,61.
+
+On passe donc à un problème **binaire** : les avis à 3 ★ sont retirés de l'entraînement et du test, et gardés à part
+(`data/processed/neutral_reviews.csv`) pour vérifier plus tard que le modèle hésite bien sur eux (section 5.6).
+
+**Attention** : le score binaire est plus élevé parce que le problème est **plus simple**, pas parce que le modèle est
+meilleur. Les deux scores ne se comparent pas directement.
+
+### 3.3 Dédoublonnage
 
 On garde **un seul exemplaire de chaque texte**. Son étiquette est celle donnée par la majorité des
 clients qui l'ont écrit. Les textes à égalité parfaite entre deux étiquettes sont ambigus et retirés.
 """)
 
 code("""
-dedup = pp.deduplicate(df)
-print(f"{len(df):,} avis -> {len(dedup):,} textes uniques")
+neutral = df[df["label"] == "Neutre"]
+binary = df[df["label"] != "Neutre"]
+print(f"{len(neutral):,} avis à 3 ★ mis à part ; {len(binary):,} avis positifs ou négatifs conservés")
 
-before = df["label"].value_counts(normalize=True)[pp.LABELS]
+dedup = pp.deduplicate(binary)
+print(f"{len(binary):,} avis -> {len(dedup):,} textes uniques")
+
+before = binary["label"].value_counts(normalize=True)[pp.LABELS]
 after = dedup["label"].value_counts(normalize=True)[pp.LABELS]
 display(pd.DataFrame({"avant": before, "après": after}).map(lambda v: f"{v:.1%}"))
 """)
@@ -368,7 +388,7 @@ Le dédoublonnage retire surtout des avis positifs courts (« good » écrit des
 Les avis négatifs, plus longs et plus variés, deviennent majoritaires.
 """)
 
-md("### 3.3 Découpage train / test (80 / 20, stratifié)")
+md("### 3.4 Découpage train / test (80 / 20, stratifié)")
 code("""
 train, test = pp.split(dedup)
 print(f"train : {len(train):,}   test : {len(test):,}")
@@ -378,12 +398,12 @@ display(pd.DataFrame({"train": train["label"].value_counts(normalize=True),
 
 md("""
 Le découpage **stratifié** garde la même proportion de chaque classe dans le train et le test,
-indispensable pour une classe rare comme Neutre (5 %). Le jeu de test n'est plus touché jusqu'à
+utile quand les classes ne sont pas équilibrées. Le jeu de test n'est plus touché jusqu'à
 l'évaluation finale.
 """)
 
 md("""
-### 3.4 Correction des étiquettes incohérentes (`src/label_cleaning.py`, train uniquement)
+### 3.5 Correction des étiquettes incohérentes (`src/label_cleaning.py`, train uniquement)
 
 Nos étiquettes viennent des étoiles, et certains clients mettent des étoiles qui contredisent leur
 propre texte : « J'adore très utile merci orange » avec 1 étoile, « Mauvaise applications » avec
@@ -399,18 +419,20 @@ propre texte : « J'adore très utile merci orange » avec 1 étoile, « Mauvais
 **Le jeu de test n'est jamais corrigé** : le corriger avec le modèle reviendrait à laisser le modèle
 noter son propre examen. Le test garde les étoiles des clients, l'évaluation reste honnête.
 
-**Choix du seuil** (expérience : train corrigé, test intact, régression logistique) :
+**Effet de la correction** (expérience `src/threshold_experiment.py` : train corrigé, test intact, régression logistique) :
 
 | Seuil | Avis corrigés | F1 macro test | Accuracy test |
 |---|---|---|---|
-| aucune correction | 0 | 0,605 | 76,9 % |
-| 0,70 | 260 (1,6 %) | 0,607 | 77,5 % |
-| **0,80 (retenu)** | **90 (0,6 %)** | **0,610** | **77,3 %** |
-| 0,90 | 14 (0,1 %) | 0,605 | 76,8 % |
+| aucune correction | 0 | 0,852 | 85,3 % |
+| 0,70 | 480 (3,1 %) | 0,845 | 84,6 % |
+| **0,80 (retenu)** | **209 (1,4 %)** | 0,849 | 85,0 % |
+| 0,90 | 53 (0,3 %) | 0,851 | 85,2 % |
 
-Cette expérience garde le réglage C = 0,25. Le modèle final est ensuite ré-optimisé sur le train corrigé
-(partie 4, C = 0,5) : sur le test intact, il obtient **F1 macro 0,608 et accuracy 78,4 %**, contre 0,605 et 76,9 %
-sans correction. Le gain est **petit mais réel**, surtout sur l'accuracy (+1,5 point).
+(réglage C = 0,25 fixé pour comparer). Avec le réglage final (C = 3), le modèle obtient **0,8637 avec correction contre
+0,8627 sans** : la différence (+0,001) est **négligeable**. **Honnêtement, dans la version binaire la correction n'apporte
+presque rien** : elle servait surtout à nettoyer le bruit de la classe Neutre (+0,003 de F1 dans la version à 3 classes).
+On la garde parce qu'elle ne dégrade pas le score, retire les contradictions les plus flagrantes, et qu'elle est un bon
+exemple de nettoyage de données, mais il ne faut pas la présenter comme une amélioration.
 """)
 
 code("""
@@ -425,6 +447,10 @@ display(corrections[["text", "label_stars", "label_corrected", "confidence"]].he
 
 out = ROOT / "data" / "processed"
 out.mkdir(parents=True, exist_ok=True)
+neutral_u = neutral.drop_duplicates("clean_text")
+neutral_u = neutral_u[~neutral_u["clean_text"].isin(dedup["clean_text"])]      # pas de texte aussi noté 1-2 ou 4-5 ailleurs
+neutral_u[["text", "clean_text", "operator", "source", "language", "n_words", "stars"]].to_csv(
+    out / "neutral_reviews.csv", index=False, encoding="utf-8-sig")
 df.to_csv(out / "reviews_clean.csv", index=False, encoding="utf-8-sig")
 train.to_csv(out / "train.csv", index=False, encoding="utf-8-sig")
 test.to_csv(out / "test.csv", index=False, encoding="utf-8-sig")
@@ -436,7 +462,7 @@ md("""
 **Constat.** La correction est **ciblée** : moins de 1 % des textes. La plupart sont de vraies
 incohérences (texte clairement positif noté 1 étoile, ou l'inverse). Quelques cas restent
 discutables (« Bon dim », « MyOrnge tunisie ») : c'est la limite d'une correction automatique.
-Effet attendu : un gain modeste mais réel, mesuré honnêtement sur le test non corrigé (section 5).
+L'effet est mesuré honnêtement sur le test non corrigé (tableau ci-dessus) : il est faible.
 """)
 
 # =====================================================================  4. modeling
@@ -483,16 +509,15 @@ md("""
 | **Naive Bayes** (ComplementNB) | Probabilité de chaque terme dans chaque classe ; la variante *Complement* est conçue pour les classes déséquilibrées | `alpha` (lissage) |
 | **Random Forest** | 300 arbres de décision qui votent | `min_samples_leaf`, `max_features` |
 
-**Déséquilibre des classes.** La classe Neutre ne représente que 5 % des textes. La régression
-logistique et la Random Forest utilisent des poids de classe (`class_weight="balanced"`) : une erreur
-sur un avis neutre coûte plus cher qu'une erreur sur un avis négatif.
+**Déséquilibre des classes.** Les avis négatifs représentent 56 % des textes, les positifs 44 %. La régression
+logistique et la Random Forest utilisent des poids de classe (`class_weight="balanced"`) pour que les deux classes comptent autant.
 
 **Sélection.** Chaque modèle est réglé par **validation croisée stratifiée à 5 plis** sur le jeu
 d'entraînement uniquement, avec comme critère le **F1 macro**. Le jeu de test reste intact
 jusqu'à l'évaluation.
 
 **Attention à la lecture des scores de validation croisée.** Ils sont calculés sur les étiquettes
-**corrigées** du train (section 3.4), qui ont été rendues cohérentes avec le texte : ils sont donc
+**corrigées** du train (section 3.5), qui ont été rendues cohérentes avec le texte : ils sont donc
 légèrement optimistes. La mesure honnête est celle du **jeu de test**, dont les étiquettes ne sont
 pas corrigées (section 5).
 """)
@@ -533,7 +558,7 @@ print(f"Modèle retenu : {NAMES[best_name]}  ->  models/sentiment_model.joblib")
 
 # =====================================================================  5. evaluation
 md("""
-## 5. Evaluation (jeu de test : 3 959 textes jamais vus)
+## 5. Evaluation (jeu de test : 3 862 textes jamais vus)
 
 ### 5.1 Les 3 modèles face au hasard
 Les « modèles » de hasard (`DummyClassifier`) donnent le score minimal à battre.
@@ -581,13 +606,13 @@ print(classification_report(y_test, y_pred, labels=pp.LABELS, digits=3))
 
 cm = confusion_matrix(y_test, y_pred, labels=pp.LABELS)
 cm_norm = cm / cm.sum(axis=1, keepdims=True)
-fig, ax = plt.subplots(figsize=(5.2, 4.2))
+fig, ax = plt.subplots(figsize=(4.6, 3.8))
 ax.imshow(cm_norm, cmap="Blues", vmin=0, vmax=1)
-for i in range(3):
-    for j in range(3):
+for i in range(2):
+    for j in range(2):
         ax.text(j, i, f"{cm_norm[i, j]:.0%}\\n({cm[i, j]})", ha="center", va="center",
                 color="white" if cm_norm[i, j] > 0.5 else TEXT)
-ax.set_xticks(range(3), pp.LABELS); ax.set_yticks(range(3), pp.LABELS)
+ax.set_xticks(range(2), pp.LABELS); ax.set_yticks(range(2), pp.LABELS)
 ax.set_xlabel("classe prédite"); ax.set_ylabel("vraie classe (étoiles)")
 ax.grid(False)
 ax.set_title("Matrice de confusion (% de chaque vraie classe)")
@@ -595,19 +620,9 @@ save(fig, "11_matrice_confusion"); plt.show()
 """)
 
 md("""
-**Lecture.** La diagonale donne la part d'avis bien classés pour chaque vraie classe.
-Les avis **négatifs et positifs** sont bien reconnus (environ 80 % chacun). Leurs erreurs se partagent
-entre la classe opposée et la classe Neutre (voir le calcul ci-dessous).
-Les avis **neutres** sont le point faible : la plupart sont classés positifs ou négatifs.
-""")
-
-code("""
-# Vue « Positif contre Négatif » : uniquement les avis dont la vraie classe n'est pas Neutre
-m = y_test != "Neutre"
-print(f"Sur les {m.sum():,} avis de test positifs ou négatifs :")
-print(f"  - bien classés                     : {(y_pred[m] == y_test[m]).mean():.1%}")
-print(f"  - confondus Positif <-> Négatif    : {((y_pred[m] != y_test[m]) & (y_pred[m] != 'Neutre')).mean():.1%}")
-print(f"  - envoyés à tort dans « Neutre »   : {(y_pred[m] == 'Neutre').mean():.1%}")
+**Lecture.** La diagonale donne la part d'avis bien classés pour chaque vraie classe : environ 87 % des
+négatifs et 86 % des positifs. Les erreurs restent à peu près symétriques. Une partie vient d'étiquettes
+bruitées (étoiles qui contredisent le texte, voir 5.5), car le test n'est pas corrigé.
 """)
 
 code("""
@@ -661,6 +676,7 @@ un poids positif pousse vers la classe, un poids négatif l'en éloigne.
 """)
 
 code("""
+from predict import class_weights
 clf = best.named_steps["clf"]
 feat = best.named_steps["features"]
 word_names = feat.transformer_list[0][1].get_feature_names_out()
@@ -668,12 +684,12 @@ n_word = len(word_names)
 classes = list(clf.classes_)
 
 def top_terms(label, n=12, arabic=False):
-    coefs = pd.Series(clf.coef_[classes.index(label)][:n_word], index=word_names)
+    coefs = pd.Series(class_weights(clf)[0][classes.index(label)][:n_word], index=word_names)
     is_ar = coefs.index.str.contains(pp.ARABIC_RE)
     coefs = coefs[is_ar] if arabic else coefs[~is_ar]
     return coefs.sort_values(ascending=False).head(n)
 
-fig, axes = plt.subplots(1, 3, figsize=(11, 3.8))
+fig, axes = plt.subplots(1, 2, figsize=(8, 3.8))
 for ax, lab in zip(axes, pp.LABELS):
     t = top_terms(lab)
     ax.barh(t.index[::-1], t.values[::-1], color=C_SENT[lab], height=0.65)
@@ -703,21 +719,52 @@ print(f"{len(err):,} erreurs sur {len(test_df):,} avis de test")
 """)
 
 md("""
-### 5.6 Bilan de l'évaluation
+### 5.6 La zone « mitigé » : que fait le modèle d'un avis ambigu ?
+
+Un modèle binaire est obligé de choisir. Pour ne pas forcer un avis ambigu dans une classe, l'application affiche
+**« Avis mitigé »** quand la probabilité de la meilleure classe est **inférieure à 70 %** (`MITIGE_THRESHOLD` dans `src/predict.py`).
+Le seuil est fixé à l'avance ; le tableau montre seulement son effet (il n'est pas réglé sur le test).
+Deux questions : (1) quand le modèle est sûr de lui, se trompe-t-il moins ? (2) les avis à 3 ★ mis de côté tombent-ils plus souvent dans la zone mitigé ?
+""")
+
+code("""
+neutral_df = pd.read_csv(ROOT / "data" / "processed" / "neutral_reviews.csv", keep_default_na=False)
+conf_test = proba.max(axis=1)
+conf_neutral = best.predict_proba(neutral_df["clean_text"]).max(axis=1)
+rows = []
+for t in [0.5, 0.6, 0.7, 0.8, 0.9]:
+    sure = conf_test >= t
+    rows.append({"seuil": t,
+                 "avis du test jugés mitigés": f"{1 - sure.mean():.0%}",
+                 "accuracy quand le modèle est sûr": f"{accuracy_score(y_test[sure], y_pred[sure]):.1%}",
+                 "avis à 3 ★ jugés mitigés": f"{(conf_neutral < t).mean():.0%}"})
+display(pd.DataFrame(rows).set_index("seuil"))
+""")
+
+md("""
+**Lecture.** Plus le seuil monte, plus le modèle se trompe peu sur les avis qu'il tranche, mais plus il en laisse en « mitigé ».
+Les avis à 3 ★ tombent **environ 1,7 fois plus souvent** dans la zone mitigé que les avis du test (28 % contre 16 % au seuil de 70 %),
+mais **pas systématiquement** : beaucoup d'avis à 3 ★ sont en réalité clairement positifs ou négatifs dans leur texte.
+La zone mitigé est donc un **signal d'hésitation**, pas un détecteur parfait d'avis neutres.
+""")
+
+md("""
+### 5.7 Bilan de l'évaluation
 
 | Critère | Résultat |
 |---|---|
-| Mieux que le hasard ? | Oui : F1 macro 0,61 contre 0,34 au mieux pour le hasard (78 % de bonnes réponses) |
-| Détection des avis négatifs (cas d'usage principal) | Bonne : F1 0,84 |
-| Distinction Positif / Négatif | Correcte : 81 % bien classés, environ 12 % de confusions entre les deux (une partie vient d'étiquettes bruitées, voir 5.5) |
-| Classe Neutre | **Faible** : rare (5 %), ambiguë, étiquettes bruitées |
+| Mieux que le hasard ? | Oui : F1 macro 0,86 contre 0,50 au mieux pour le hasard (86,5 % de bonnes réponses) |
+| Détection des avis négatifs (cas d'usage principal) | Bonne : F1 0,88 |
+| Détection des avis positifs | Bonne : F1 0,85 |
+| Avis ambigus | Zone « mitigé » (confiance < 70 %) : 16 % des avis du test, et le modèle est juste dans 91,5 % des cas où il tranche |
+| Comparaison avec la version à 3 classes | **Non comparable** : F1 macro 0,61 avec Neutre, mais le problème était plus dur. Même modèle, tâche plus simple |
 | Multilingue | Fonctionne sur toutes les langues, avec un seul modèle |
 
 **Décision.** Le modèle est **suffisant pour le cas d'usage visé** : repérer et compter les clients
-mécontents dans des milliers de commentaires. Il ne faut pas s'appuyer sur la classe Neutre seule.
+mécontents dans des milliers de commentaires. Il ne sait pas reconnaître un avis réellement neutre : il le signale seulement comme « mitigé » quand il hésite.
 
-**Pistes d'amélioration.** Ré-étiqueter à la main un échantillon d'avis neutres, collecter davantage
-d'avis à 3 ★, ou ré-entraîner un modèle de langue multilingue (BERT) avec un GPU.
+**Pistes d'amélioration.** Ré-étiqueter à la main un échantillon d'avis ambigus, collecter d'autres sources
+(commentaires Facebook), ou ré-entraîner un modèle de langue multilingue (BERT) avec un GPU.
 """)
 
 # =====================================================================  6. deployment
@@ -733,7 +780,7 @@ streamlit run app/app.py
 
 | Onglet | Usage |
 |---|---|
-| **Analyser un avis** | On choisit un exemple ou on écrit un avis (n'importe quelle langue), puis on clique sur « Analyser l'avis » : verdict (client satisfait, neutre ou mécontent), confiance et probabilité de chaque sentiment |
+| **Analyser un avis** | On choisit un exemple ou on écrit un avis (n'importe quelle langue), puis on clique sur « Analyser l'avis » : verdict (client satisfait, mécontent, ou avis mitigé quand le modèle hésite), confiance et probabilité de chaque sentiment |
 | **Analyser un fichier d'avis** | On importe un CSV d'avis **sans étoiles** : % de clients mécontents, satisfaction par opérateur, liste des clients mécontents à recontacter en priorité, export des résultats |
 
 L'application nettoie le texte avec **les mêmes fonctions** (`src/preprocess.py`) que les données
@@ -767,17 +814,18 @@ comme des commentaires Facebook. Le modèle reconstitue la satisfaction de chaqu
 code("""
 demo = pd.read_csv(ROOT / "data" / "demo" / "avis_sans_etoiles.csv")
 demo = pd.concat([demo, predict(best, demo["avis"])], axis=1)
-display((pd.crosstab(demo["operateur"], demo["sentiment"], normalize="index")[pp.LABELS] * 100).round(1))
+display((pd.crosstab(demo["operateur"], demo["sentiment"], normalize="index")
+         .reindex(columns=["Négatif", "Mitigé", "Positif"], fill_value=0) * 100).round(1))
 """)
 
 md("""
 ## Conclusion
 
-- **Données** : 31 928 avis collectés par scraping (Google Play + App Store, BeautifulSoup), dans 5 langues ou écritures.
+- **Données** : 32 537 avis collectés par scraping (Google Play + App Store, BeautifulSoup), dans 5 langues ou écritures.
 - **Modèle** : TF-IDF mots + morceaux de caractères et régression logistique, un seul modèle multilingue.
-- **Préparation** : dédoublonnage (19 795 textes uniques) et correction de 90 étiquettes incohérentes dans le train (le test n'est pas touché).
-- **Résultats** : 78 % de bonnes réponses et F1 macro de 0,61 sur le test (hasard : 0,34), F1 de 0,84 (Négatif) et 0,81 (Positif).
-  La classe Neutre reste difficile (rare, ambiguë, étiquettes bruitées).
+- **Préparation** : avis à 3 ★ écartés (problème binaire), filtre qualité, dédoublonnage (19 306 textes uniques) et correction de 209 étiquettes incohérentes dans le train (le test n'est pas touché).
+- **Résultats** : 86,5 % de bonnes réponses et F1 macro de 0,86 sur le test (hasard : 0,50), F1 de 0,88 (Négatif) et 0,85 (Positif).
+  Les avis ambigus sont signalés « mitigés » plutôt que forcés dans une classe (le score n'est pas comparable à celui de la version à 3 classes).
 - **Business** : Tunisie Telecom a la plus forte part d'avis négatifs (46 %), Ooredoo la plus faible (37 %) ;
   la part d'avis négatifs augmente pour les trois opérateurs entre 2025 et 2026 (environ 50 %).
 - **Déploiement** : une application web permet d'analyser un avis ou des milliers d'avis sans étoiles.

@@ -14,11 +14,11 @@ import sys
 import numpy as np
 
 import preprocess as pp
-from predict import load_model
+from predict import class_scores, class_weights, load_model
 
 sys.stdout.reconfigure(encoding="utf-8")
 DEFAULT = "Application nulle, ma tekhdemch ki nheb nchargi 😡"
-VERDICT = {"Positif": "Client satisfait", "Neutre": "Avis neutre", "Négatif": "Client mécontent"}
+VERDICT = {"Positif": "Client satisfait", "Négatif": "Client mécontent"}
 
 
 def title(n, t):
@@ -65,17 +65,18 @@ def main(text: str):
     print("  Exemples de colonnes non nulles :", ", ".join(f"{show(names[idx[i]])!r} = {val[i]:.2f}" for i in top))
 
     title(5, "Score de chaque classe = biais + Σ (valeur TF-IDF × poids appris)")
-    scores = clf.decision_function(x)[0]
+    scores = class_scores(clf, x)[0]
+    W, B = class_weights(clf)
     for k, c in enumerate(classes):
-        contrib = val * clf.coef_[k, idx]
+        contrib = val * W[k, idx]
         order = np.argsort(-np.abs(contrib))[:4]
         print(f"\n  {c}")
         for i in order:
             kind = "mot" if idx[i] < n_words else "morceau"
-            print(f"     {show(names[idx[i]])!r:<20} ({kind:<7}) {val[i]:.2f} × {clf.coef_[k, idx[i]]:+.2f} = {contrib[i]:+.2f}")
+            print(f"     {show(names[idx[i]])!r:<20} ({kind:<7}) {val[i]:.2f} × {W[k, idx[i]]:+.2f} = {contrib[i]:+.2f}")
         rest = contrib.sum() - contrib[order].sum()
         print(f"     … les {len(idx) - len(order)} autres colonnes      = {rest:+.2f}")
-        print(f"     biais                         = {clf.intercept_[k]:+.2f}")
+        print(f"     biais                         = {B[k]:+.2f}")
         print(f"     SCORE {c:<8}                = {scores[k]:+.2f}")
 
     title(6, "Des scores aux probabilités (softmax)")

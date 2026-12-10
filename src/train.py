@@ -115,9 +115,9 @@ def save(table: pd.DataFrame, best: dict) -> str:
     MODELS.mkdir(exist_ok=True)
     REPORTS.mkdir(exist_ok=True)
     for name, pipe in best.items():
-        joblib.dump(pipe, MODELS / f"{name}.joblib")
+        joblib.dump(pipe, MODELS / f"{name}.joblib", compress=9)   # the Random Forest is 258 MB uncompressed (GitHub limit: 100 MB)
     winner = table.iloc[0]
-    joblib.dump(best[winner["model"]], MODELS / "sentiment_model.joblib")
+    joblib.dump(best[winner["model"]], MODELS / "sentiment_model.joblib", compress=9)
     meta = {
         "selected_model": winner["model"],
         "selection_criterion": "highest 5-fold CV macro-F1 on the train set",

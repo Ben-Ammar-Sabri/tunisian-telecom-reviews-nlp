@@ -23,7 +23,15 @@ APPS = {
     "Ooredoo": "tn.com.tunisiana.android.maTunisiana",       # My Ooredoo Tunisie
     "Tunisie Telecom": "com.tunisietelecom.selfcare",        # My TT
 }
-LANGS = ["fr", "ar", "en"]
+# Secondary apps of the same operators (smaller volume, same kind of customer review)
+EXTRA_APPS = {
+    "Ooredoo": ["com.pordealerapp", "com.walletii.tn.app"],                                   # Ooredoo Express, walletii
+    "Tunisie Telecom": ["tn.walkandwin", "tn.educanet.balloumi", "tn.tunisietelecom.ttsport"],  # Walk & Win, TawerByTT, TT Sport
+    "Orange": ["tn.odc.convention"],                                                           # Mes conventions Orange Tunisie
+}
+# Google Play returns a different set of reviews per language: fr/ar/en hold most of them,
+# the other languages add a few hundred reviews written by tourists / expatriates.
+LANGS = ["fr", "ar", "en", "de", "it", "es", "tr", "pt", "ru", "nl"]
 COUNTRY = "tn"
 BATCH = 200          # max reviews per request accepted by Google Play
 PAUSE = 1.0          # seconds between requests, to stay polite
@@ -77,15 +85,21 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser()
     parser.add_argument("--max", type=int, default=None, help="max reviews per app and language")
+    parser.add_argument("--append", action="store_true",
+                        help="keep the reviews already in the output file and only add the new ones")
     args = parser.parse_args()
 
+    targets = [(op, app) for op, app in APPS.items()]
+    targets += [(op, app) for op, apps in EXTRA_APPS.items() for app in apps]
     all_rows = []
-    for operator, app_id in APPS.items():
+    for operator, app_id in targets:
         for lang in LANGS:
-            print(f"Scraping {operator} [{lang}]...")
+            print(f"Scraping {operator} {app_id} [{lang}]...")
             all_rows += scrape_app(operator, app_id, lang, args.max)
 
     df = pd.DataFrame(all_rows)
+    if args.append and OUT.exists():
+        df = pd.concat([pd.read_csv(OUT), df], ignore_index=True)
     before = len(df)
     df = df.drop_duplicates(subset="review_id")
     OUT.parent.mkdir(parents=True, exist_ok=True)

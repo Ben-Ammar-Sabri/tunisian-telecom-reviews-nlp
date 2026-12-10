@@ -1,0 +1,13 @@
+Orange: 181 reviews
+Ooredoo: 134 reviews
+Tunisie Telecom: 0 reviews
+
+Total: 315 reviews -> D:\ML_projet\data\raw\appstore_reviews.csv
+Stars distribution:
+ stars
+1    221
+2     26
+3     12
+4      9
+5     47
+Name: count, dtype: int64

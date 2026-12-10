@@ -15,11 +15,11 @@ sys.path.insert(0, str(ROOT / "src"))
 from predict import load_model, predict  # noqa: E402
 
 APP_NAME = "SentiTel"
-LABELS = ["Négatif", "Neutre", "Positif"]
-COLORS = {"Négatif": "#E5484D", "Neutre": "#8B93A1", "Positif": "#1B64BE"}
+LABELS = ["Négatif", "Mitigé", "Positif"]
+COLORS = {"Négatif": "#E5484D", "Mitigé": "#8B93A1", "Positif": "#1B64BE"}
 VERDICT = {  # label shown to the user, light background of the result card
     "Négatif": ("Client mécontent", "#FDECEC"),
-    "Neutre": ("Avis neutre", "#EEF0F3"),
+    "Mitigé": ("Avis mitigé", "#EEF0F3"),
     "Positif": ("Client satisfait", "#E8F1FC"),
 }
 # Line icons (Lucide style, stroke = currentColor), used instead of emojis
@@ -28,7 +28,7 @@ _PATHS = {
                'a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z"/>',
     "Négatif": '<path d="M17 14V2"/><path d="M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20'
                'a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z"/>',
-    "Neutre": '<path d="M5 12h14"/>',
+    "Mitigé": '<path d="M5 12h14"/>',
     # logo: a speech bubble (a review) holding signal bars (telecom)
     "logo": '<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>'
             '<path d="M8 13v-1"/><path d="M12 13v-3.5"/><path d="M16 13V7.5"/>',
@@ -44,7 +44,7 @@ EXAMPLES = [
     ("Darija", "5ayba barcha, el reseau ma3adech yemchi"),
     ("Arabe", "تطبيق ممتاز"),
     ("Anglais", "Very fast and easy to use, thank you!"),
-    ("Français", "c'est bien mais trop lent parfois"),
+    ("Français", "Application correcte mais le réseau est instable"),
     ("Darija", "application behya barcha, ya3tikom sa7a"),
 ]
 
@@ -136,19 +136,21 @@ with tab_one:
         else:
             label, bg = VERDICT[res["sentiment"]]
             color = COLORS[res["sentiment"]]
+            if res["sentiment"] == "Mitigé":
+                conf_txt = "Le modèle hésite : l’avis n’est ni clairement positif ni clairement négatif"
+            else:
+                conf_txt = f'Confiance : {res["confiance"]:.0%}'
             st.markdown(
                 f'<div class="verdict" style="background:{bg}">'
                 f'<div class="badge" style="background:{color}">{icon(res["sentiment"], 30, "#FFFFFF")}</div><div>'
                 f'<p class="lab" style="color:{color}">{label}</p>'
-                f'<p class="conf">Confiance : {res["confiance"]:.0%}</p>'
+                f'<p class="conf">{conf_txt}</p>'
                 f"</div></div>",
                 unsafe_allow_html=True,
             )
-            if res["confiance"] < 0.5:
-                st.caption("Avis ambigu : le résultat est à confirmer.")
 
             rows = ""
-            for lab in ["Positif", "Neutre", "Négatif"]:
+            for lab in ["Positif", "Négatif"]:
                 p = float(res[f"p_{lab}"])
                 rows += (f'<div class="prow"><span class="pl">'
                          f'<span class="mini" style="color:{COLORS[lab]}">{icon(lab, 16, width=2.4)}</span>{lab}</span>'
@@ -189,7 +191,7 @@ with tab_file:
         k = st.columns(4)
         tiles = [(f"{len(res):,}".replace(",", " "), "avis analysés", "#162033"),
                  (f"{share.get('Négatif', 0):.0%}", "mécontents", COLORS["Négatif"]),
-                 (f"{share.get('Neutre', 0):.0%}", "neutres", COLORS["Neutre"]),
+                 (f"{share.get('Mitigé', 0):.0%}", "mitigés", COLORS["Mitigé"]),
                  (f"{share.get('Positif', 0):.0%}", "satisfaits", COLORS["Positif"])]
         for col, (v, l, c) in zip(k, tiles):
             col.markdown(f'<div class="kpi"><p class="v" style="color:{c}">{v}</p><p class="l">{l}</p></div>',

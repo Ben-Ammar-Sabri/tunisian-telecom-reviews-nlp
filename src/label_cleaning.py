@@ -15,11 +15,13 @@ Method (a simple form of "confident learning"):
 The TEST set is never corrected: correcting it with the model would let the model grade its
 own exam. The test keeps the customers' stars, so the evaluation stays honest.
 
-Threshold chosen by an experiment (train corrected, test untouched, LogReg C=0.25):
-    no correction              -> test macro-F1 0.6053, accuracy 0.769
-    t=0.70 (260 reviews, 1.6%) -> 0.6074 / 0.775
-    t=0.80 ( 90 reviews, 0.6%) -> 0.6098 / 0.773   <- kept: best F1, few and clear cases
-    t=0.90 ( 14 reviews, 0.1%) -> 0.6046 / 0.768
+Effect measured on the BINARY problem (src/threshold_experiment.py, LogReg C=0.25, test untouched):
+    no correction              -> test macro-F1 0.8522
+    t=0.70 (480 reviews, 3.1%) -> 0.8447
+    t=0.80 (209 reviews, 1.4%) -> 0.8485   <- kept
+    t=0.90 ( 53 reviews, 0.3%) -> 0.8511
+With the final C=3: 0.8637 with correction vs 0.8627 without. The gain is negligible: honestly, the
+correction mostly helped when the noisy Neutre class existed (+0.003 in the 3-class version).
 """
 import pandas as pd
 from sklearn.linear_model import LogisticRegression

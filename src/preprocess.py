@@ -9,6 +9,7 @@ Usage (builds data/processed/*):
 """
 import re
 import sys
+import unicodedata
 from pathlib import Path
 
 import pandas as pd
@@ -18,7 +19,8 @@ ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw" / "reviews.csv"
 PROCESSED = ROOT / "data" / "processed"
 
-LABELS = ["Négatif", "Neutre", "Positif"]
+LABELS_ALL = ["Négatif", "Neutre", "Positif"]   # all star labels (data exploration only)
+LABELS = ["Négatif", "Positif"]          # binary problem: the 3-star (Neutre) reviews are set aside
 RANDOM_STATE = 42
 
 # ---------------------------------------------------------------- labels
@@ -33,6 +35,8 @@ def stars_to_label(stars: int) -> str:
 
 # ---------------------------------------------------------------- regexes
 URL_RE = re.compile(r"https?://\S+|www\.\S+")
+CONTACT_RE = re.compile(r"\S+@\S+\.\S+|@\w+")            # e-mails and @handles (personal data, no sentiment)
+ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩۰۱۲۳۴۵۶۷۸۹", "01234567890123456789")
 ARABIC_RE = re.compile(r"[؀-ۿ]")
 ARABIC_DIACRITICS_RE = re.compile(r"[ً-ْٰ]")   # harakat, shadda, sukun...
 TATWEEL = "ـ"
@@ -108,8 +112,10 @@ def clean_text(text: str) -> str:
     """Normalize a review for the vectorizer. Keeps emojis (strong sentiment cues)
     and digits inside words (Arabizi letters), removes everything else that is noise."""
     t = str(text) if pd.notna(text) else ""
-    t = t.lower()
+    t = unicodedata.normalize("NFKC", t)            # fancy fonts / full-width letters / Arabic presentation forms
+    t = t.lower().translate(ARABIC_DIGITS)
     t = URL_RE.sub(" ", t)
+    t = CONTACT_RE.sub(" ", t)
     t = normalize_arabic(t)
     t = t.replace("️", "").replace("‍", "")          # emoji variation selectors / joiners
     t = REPEAT_RE.sub(r"\1\1", t)                               # "barchaaaa" -> "barchaa", "🥰🥰🥰" -> "🥰🥰"
@@ -129,7 +135,22 @@ def prepare(df: pd.DataFrame) -> pd.DataFrame:
     df["language"] = df["text"].apply(detect_language)
     df["clean_text"] = df["text"].apply(clean_text)
     df["n_words"] = df["clean_text"].str.split().str.len()
-    return df[df["clean_text"].str.len() > 0].reset_index(drop=True)
+    return df[is_valid(df["clean_text"])].reset_index(drop=True)
+
+
+# keyboard mashing: ONE token that alternates several times between Arabic letters and digits ("6ص6629ص96صص6")
+# (legit reviews glue digits to Arabic words too: "200ميڨاء", "5دينارات")
+ARABIC_DIGIT_MIX_RE = re.compile(r"^(?=\S+$)(?:[\u0600-\u06FF]+\d+|\d+[\u0600-\u06FF]+){3,}[\u0600-\u06FF\d]*$")
+LETTER_OR_EMOJI_RE = re.compile(r"[^\W\d_]|[\U0001F300-\U0001FAFF\u2600-\u27BF\U0001F1E6-\U0001F1FF]")
+
+
+def is_valid(clean: pd.Series) -> pd.Series:
+    """Quality filter on cleaned texts: drops empty reviews, texts without any letter or emoji,
+    one-letter reviews ("k", "a") and keyboard-mashing in Arabic script mixed with digits."""
+    has_content = clean.apply(lambda t: bool(LETTER_OR_EMOJI_RE.search(t)))
+    too_short = (clean.str.len() < 2) & ~clean.apply(lambda t: bool(EMOJI_RE.search(t)))
+    mashing = clean.str.contains(ARABIC_DIGIT_MIX_RE)
+    return has_content & ~too_short & ~mashing
 
 
 def deduplicate(df: pd.DataFrame) -> pd.DataFrame:
@@ -158,7 +179,10 @@ def main():
     sys.stdout.reconfigure(encoding="utf-8")
     raw = pd.read_csv(RAW, parse_dates=["date"])
     full = prepare(raw)
-    dedup = deduplicate(full)
+    # BINARY problem: the 3-star reviews (4%, ambiguous) are removed from training and test.
+    # They are kept apart in neutral_reviews.csv to check later that the model hesitates on them.
+    neutral = full[full["label"] == "Neutre"]
+    dedup = deduplicate(full[full["label"] != "Neutre"])
     train, test = split(dedup)
     # correct the star labels that contradict the text -- TRAIN ONLY (see label_cleaning.py)
     train, corrections = correct_labels(train)
@@ -167,6 +191,11 @@ def main():
     train.to_csv(PROCESSED / "train.csv", index=False, encoding="utf-8-sig")
     test.to_csv(PROCESSED / "test.csv", index=False, encoding="utf-8-sig")
     corrections.to_csv(PROCESSED / "label_corrections.csv", index=False, encoding="utf-8-sig")
+    neutral_dedup = neutral.drop_duplicates("clean_text")
+    neutral_dedup = neutral_dedup[~neutral_dedup["clean_text"].isin(dedup["clean_text"])]   # texts also rated 1-2/4-5 elsewhere are not "pure" neutral
+    neutral_dedup[["text", "clean_text", "operator", "source", "language", "n_words", "stars"]].to_csv(
+        PROCESSED / "neutral_reviews.csv", index=False, encoding="utf-8-sig")
+    print(f"3-star reviews set aside: {len(neutral)} ({len(neutral_dedup)} unique texts) -> neutral_reviews.csv")
     print(f"raw {len(raw)} -> cleaned {len(full)} -> deduplicated {len(dedup)} "
           f"-> train {len(train)} / test {len(test)}")
     print(f"inconsistent labels corrected in train: {len(corrections)} "

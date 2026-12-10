@@ -13,6 +13,7 @@ from collections import Counter
 import numpy as np
 
 import preprocess as pp
+from predict import class_scores, class_weights
 
 
 def word_contributions(model, text: str, cls: str):
@@ -23,7 +24,8 @@ def word_contributions(model, text: str, cls: str):
     k = list(clf.classes_).index(cls)
     clean = pp.clean_text(text)
     x = features.transform([clean]).tocsr()
-    contrib = dict(zip(x.indices, x.data * clf.coef_[k, x.indices]))
+    W, B = class_weights(clf)
+    contrib = dict(zip(x.indices, x.data * W[k, x.indices]))
     toks = clean.split()
     share = np.zeros(len(toks))
     # word and word-pair columns
@@ -47,9 +49,9 @@ def word_contributions(model, text: str, cls: str):
         if counts.sum():
             share += c * counts / counts.sum()
     proba = dict(zip(clf.classes_, model.predict_proba([clean])[0]))
-    score = clf.decision_function(x)[0][k]
-    assert abs(share.sum() + clf.intercept_[k] - score) < 1e-6, "contributions do not add up"
-    return clean, list(zip(toks, share)), clf.intercept_[k], score, proba, x.nnz
+    score = class_scores(clf, x)[0][k]
+    assert abs(share.sum() + B[k] - score) < 1e-6, "contributions do not add up"
+    return clean, list(zip(toks, share)), B[k], score, proba, x.nnz
 
 
 _CACHE = {}
